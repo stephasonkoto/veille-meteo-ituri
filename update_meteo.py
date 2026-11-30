@@ -15,7 +15,12 @@ lats = ",".join(str(v["lat"]) for v in VILLES)
 lons = ",".join(str(v["lon"]) for v in VILLES)
 alts = ",".join(str(v["alt"]) for v in VILLES)
 
-# 1. Prévisions (72h)
+# Assemblage sécurisé des adresses API
+protocole = "https://"
+domaine_prev = "://open-meteo.com"
+chemin_prev = "/v1/forecast"
+url_prev = protocole + domaine_prev + chemin_prev
+
 params_prev = {
     "latitude": lats,
     "longitude": lons,
@@ -24,7 +29,8 @@ params_prev = {
     "timezone": "Africa/Lubumbashi",
     "forecast_days": 3
 }
-r_prev = requests.get("https://open-meteo.com", params=params_prev, timeout=30)
+
+r_prev = requests.get(url_prev, params=params_prev, timeout=30)
 r_prev.raise_for_status()
 res_prev = r_prev.json()
 
@@ -58,9 +64,13 @@ for i, data_ville in enumerate(res_prev):
 
 pd.DataFrame(lignes_prev).to_csv("previsions_ituri.csv", index=False)
 
-# 2. Historique récent (30 jours glissants)
+# Historique récent (30 jours glissants)
 fin_hist = (datetime.now(timezone.utc) - timedelta(days=5)).strftime("%Y-%m-%d")
 debut_hist = (datetime.now(timezone.utc) - timedelta(days=35)).strftime("%Y-%m-%d")
+
+domaine_hist = "archive-://open-meteo.com"
+chemin_hist = "/v1/archive"
+url_hist = protocole + domaine_hist + chemin_hist
 
 params_hist = {
     "latitude": lats,
@@ -70,7 +80,8 @@ params_hist = {
     "daily": "precipitation_sum,wind_gusts_10m_max",
     "timezone": "Africa/Lubumbashi"
 }
-r_hist = requests.get("https://open-meteo.com", params=params_hist, timeout=30)
+
+r_hist = requests.get(url_hist, params=params_hist, timeout=30)
 r_hist.raise_for_status()
 res_hist = r_hist.json()
 
