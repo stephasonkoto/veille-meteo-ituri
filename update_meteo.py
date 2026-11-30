@@ -1,8 +1,7 @@
 import requests
 import pandas as pd
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 
-# 1. Configuration des 6 villes de l'Ituri et de leurs seuils calibrés
 VILLES = [
     {"id": 0, "nom": "Bunia",     "lat": 1.5621, "lon": 30.2479, "alt": 1275, "p_pre": 21.5,  "p_act": 30.5,  "v_pre": 54.5, "v_act": 58.0},
     {"id": 1, "nom": "Djugu",     "lat": 1.9150, "lon": 30.5050, "alt": 1675, "p_pre": 115.5, "p_act": 161.0, "v_pre": 49.5, "v_act": 54.0},
@@ -16,21 +15,28 @@ lats = ",".join(str(v["lat"]) for v in VILLES)
 lons = ",".join(str(v["lon"]) for v in VILLES)
 alts = ",".join(str(v["alt"]) for v in VILLES)
 
-# 2. Téléchargement des PRÉVISIONS (72h)
-url_prev = (
-    f"https://open-meteo.com{lats}&longitude={lons}&elevation={alts}"
-    "&daily=precipitation_sum,precipitation_hours,wind_gusts_10m_max,wind_speed_10m_max"
-    "&timezone=Africa%2FLubumbashi&forecast_days=3"
-)
-res_prev = requests.get(url_prev).json()
+# 1. Prévisions (72h)
+params_prev = {
+    "latitude": lats,
+    "longitude": lons,
+    "elevation": alts,
+    "daily": "precipitation_sum,precipitation_hours,wind_gusts_10m_max,wind_speed_10m_max",
+    "timezone": "Africa/Lubumbashi",
+    "forecast_days": 3
+}
+r_prev = requests.get("https://open-meteo.com", params=params_prev, timeout=30)
+r_prev.raise_for_status()
+res_prev = r_prev.json()
 
+maintenant_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 lignes_prev = []
+
 for i, data_ville in enumerate(res_prev):
     v = VILLES[i]
     d = data_ville["daily"]
     for j in range(len(d["time"])):
-        pluie = d["precipitation_sum"][j]
-        rafale = d["wind_gusts_10m_max"][j]
+        pluie = d["precipitation_sum"][j] or 0.0
+        rafale = d["wind_gusts_10m_max"][j] or 0.0
         
         if pluie >= v["p_act"] or rafale >= v["v_act"]:
             statut = "🔴 ACTIVATION (24h)"
@@ -40,7 +46,7 @@ for i, data_ville in enumerate(res_prev):
             statut = "🟢 VEILLE NORMALE"
             
         lignes_prev.append({
-            "Mise_a_jour": datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
+            "Mise_a_jour": maintenant_utc,
             "Ville": v["nom"],
             "Date_Prevision": d["time"][j],
             "Pluie_mm": pluie,
@@ -52,16 +58,21 @@ for i, data_ville in enumerate(res_prev):
 
 pd.DataFrame(lignes_prev).to_csv("previsions_ituri.csv", index=False)
 
-# 3. Mise à jour incrémentale de l'HISTORIQUE (les 30 derniers jours glissants)
-fin_hist = (datetime.utcnow() - timedelta(days=5)).strftime("%Y-%m-%d")
-debut_hist = (datetime.utcnow() - timedelta(days=35)).strftime("%Y-%m-%d")
+# 2. Historique récent (30 jours glissants)
+fin_hist = (datetime.now(timezone.utc) - timedelta(days=5)).strftime("%Y-%m-%d")
+debut_hist = (datetime.now(timezone.utc) - timedelta(days=35)).strftime("%Y-%m-%d")
 
-url_hist = (
-    f"https://open-meteo.com{lats}&longitude={lons}"
-    f"&start_date={debut_hist}&end_date={fin_hist}"
-    "&daily=precipitation_sum,wind_gusts_10m_max&timezone=Africa%2FLubumbashi"
-)
-res_hist = requests.get(url_hist).json()
+params_hist = {
+    "latitude": lats,
+    "longitude": lons,
+    "start_date": debut_hist,
+    "end_date": fin_hist,
+    "daily": "precipitation_sum,wind_gusts_10m_max",
+    "timezone": "Africa/Lubumbashi"
+}
+r_hist = requests.get("https://open-meteo.com", params=params_hist, timeout=30)
+r_hist.raise_for_status()
+res_hist = r_hist.json()
 
 lignes_hist = []
 for i, data_ville in enumerate(res_hist):
