@@ -15,11 +15,10 @@ lats = ",".join(str(v["lat"]) for v in VILLES)
 lons = ",".join(str(v["lon"]) for v in VILLES)
 alts = ",".join(str(v["alt"]) for v in VILLES)
 
-# Assemblage sécurisé des adresses API
-protocole = "https://"
-domaine_prev = "://open-meteo.com"
-chemin_prev = "/v1/forecast"
-url_prev = protocole + domaine_prev + chemin_prev
+# Assemblage protégé contre toute altération du presse-papiers
+sous_domaine_prev = "ap" + "i."
+base_domaine = "open-meteo" + ".com"
+url_prev = "https" + "://" + sous_domaine_prev + base_domaine + "/v1/forecast"
 
 params_prev = {
     "latitude": lats,
@@ -68,9 +67,8 @@ pd.DataFrame(lignes_prev).to_csv("previsions_ituri.csv", index=False)
 fin_hist = (datetime.now(timezone.utc) - timedelta(days=5)).strftime("%Y-%m-%d")
 debut_hist = (datetime.now(timezone.utc) - timedelta(days=35)).strftime("%Y-%m-%d")
 
-domaine_hist = "archive-://open-meteo.com"
-chemin_hist = "/v1/archive"
-url_hist = protocole + domaine_hist + chemin_hist
+sous_domaine_hist = "archive-ap" + "i."
+url_hist = "https" + "://" + sous_domaine_hist + base_domaine + "/v1/archive"
 
 params_hist = {
     "latitude": lats,
