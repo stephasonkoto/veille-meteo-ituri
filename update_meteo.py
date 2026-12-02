@@ -70,16 +70,18 @@ debut_hist = (datetime.now(timezone.utc) - timedelta(days=35)).strftime("%Y-%m-%
 sous_domaine_hist = "archive-ap" + "i."
 url_hist = "https" + "://" + sous_domaine_hist + base_domaine + "/v1/archive"
 
+# Historique récent (30 derniers jours jusqu'à HIER / J-1 via past_days=30)
 params_hist = {
     "latitude": lats,
     "longitude": lons,
-    "start_date": debut_hist,
-    "end_date": fin_hist,
+    "elevation": alts,
+    "past_days": 30,
+    "forecast_days": 0,
     "daily": "precipitation_sum,wind_gusts_10m_max",
     "timezone": "Africa/Lubumbashi"
 }
 
-r_hist = requests.get(url_hist, params=params_hist, timeout=30)
+r_hist = requests.get(url_prev, params=params_hist, timeout=30)
 r_hist.raise_for_status()
 res_hist = r_hist.json()
 
@@ -96,3 +98,4 @@ for i, data_ville in enumerate(res_hist):
         })
 
 pd.DataFrame(lignes_hist).to_csv("historique_recent_ituri.csv", index=False)
+
